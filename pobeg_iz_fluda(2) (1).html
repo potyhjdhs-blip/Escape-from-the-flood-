@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Побег из флуда Ниндзя Го Тактис 🔥🔥</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+#game{display:block;width:100vw;height:100dvh;background:#182235;touch-action:none}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#101522ee,#25203eee);padding:22px}
+.panel{width:min(440px,100%);text-align:center;background:#1c2940;border:2px solid #647da8;border-radius:22px;padding:26px;box-shadow:0 16px 50px #0008}
+h1{font-size:clamp(28px,8vw,42px);line-height:1.05;margin:0 0 12px;color:#ffcf55;text-shadow:0 3px #8a4d18}
+p{color:#d4def0;line-height:1.45}.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;margin-top:12px;background:#f2a93b;color:#251707;font-size:20px;font-weight:900}
+.btn.secondary{background:#425779;color:white}.hint{font-size:13px;opacity:.8}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-weight:800;text-shadow:0 2px 3px #000}
+.pill{background:#101827dd;border:1px solid #8194b5;border-radius:12px;padding:8px 10px}
+#controls{position:fixed;bottom:18px;left:18px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,50px);gap:5px}
+.ctrl{border:1px solid #ffffff66;background:#ffffff30;color:#fff;border-radius:12px;font-size:22px;font-weight:900;touch-action:none}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#status{position:fixed;bottom:24px;right:16px;background:#101827cc;padding:9px 12px;border-radius:12px;font-size:12px;max-width:42%;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden><div class="pill">❤️ <span id="hp">100</span></div><div class="pill">НОРМА: <span id="norm">0</span>/85</div><div class="pill">ФЛУД</div></div>
+<div id="controls" hidden>
+<button class="ctrl" id="up">▲</button><button class="ctrl" id="left">◀</button><button class="ctrl" id="down">▼</button><button class="ctrl" id="right">▶</button>
+</div>
+<div id="status" hidden>Собирай норму и избегай Скайлор!</div>
+<div class="overlay" id="menu"><div class="panel">
+<h1>ПОБЕГ ИЗ ФЛУДА 🔥🔥</h1><h2>НИНДЗЯ ГО ТАКТИС</h2>
+<p>Собери 85 единиц нормы, исследуя комнаты флуда. Скайлор преследует тебя: каждое её касание отнимает 40 HP. Шоколадный торт восстанавливает 25 HP.</p>
+<button class="btn" id="play">Играть</button><button class="btn secondary" id="exit">Выйти</button>
+<p class="hint">Управление: стрелки на экране или клавиши WASD.</p>
+</div></div>
+<div class="overlay" id="end" hidden><div class="panel"><h1 id="endTitle">ПОБЕДА!</h1><p id="endText"></p><button class="btn" id="again">Играть снова</button><button class="btn secondary" id="menuBtn">В меню</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=900,H=600,player,sky,sora,ronin,items,norm,hp,running=false,won=false,keys={},lastHit=0;
+const walls=[
+{x:0,y:0,w:900,h:24},{x:0,y:576,w:900,h:24},{x:0,y:0,w:24,h:600},{x:876,y:0,w:24,h:600},
+{x:280,y:24,w:20,h:180},{x:280,y:260,w:20,h:316},{x:590,y:24,w:20,h:180},{x:590,y:260,w:20,h:316},
+{x:24,y:200,w:256,h:18},{x:300,y:200,w:290,h:18},{x:610,y:200,w:266,h:18},
+{x:24,y:390,w:256,h:18},{x:300,y:390,w:290,h:18},{x:610,y:390,w:266,h:18}
+];
+function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;W=canvas.width;H=canvas.height;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);W=innerWidth;H=innerHeight}
+addEventListener('resize',resize);resize();
+function scale(){return Math.min(W/900,H/600)}
+function start(){player={x:70,y:70,r:15,speed:2.8};sky={x:820,y:520,r:17,speed:1.35};sora={x:440,y:105};ronin={x:450,y:500};norm=0;hp=100;items=[];
+for(let i=0;i<12;i++)items.push({x:75+(i%4)*205,y:115+Math.floor(i/4)*165,kind:'norm',got:false});
+for(let i=0;i<3;i++)items.push({x:140+i*300,y:320,kind:'cake',got:false});
+running=true;won=false;document.getElementById('menu').hidden=true;document.getElementById('end').hidden=true;document.getElementById('hud').hidden=false;document.getElementById('controls').hidden=false;document.getElementById('status').hidden=false;updateHud()}
+function updateHud(){document.getElementById('hp').textContent=hp;document.getElementById('norm').textContent=norm}
+function circle(x,y,r,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(label,x,y-r-7)}
+function blocked(x,y,r){return walls.some(w=>x+r>w.x&&x-r<w.x+w.w&&y+r>w.y&&y-r<w.y+w.h)}
+function move(obj,dx,dy){if(!blocked(obj.x+dx,obj.y,obj.r))obj.x+=dx;if(!blocked(obj.x,obj.y+dy,obj.r))obj.y+=dy}
+function finish(victory){running=false;document.getElementById('end').hidden=false;document.getElementById('endTitle').textContent=victory?'ПОБЕГ УДАЛСЯ!':'СКАЙЛОР ПОЙМАЛА ТЕБЯ';document.getElementById('endText').textContent=victory?'Ты собрал 85 нормы и нашёл выход из флуда!':'Здоровье закончилось. Попробуй ещё раз!'}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.save();ctx.scale(scale(),scale());
+ctx.fillStyle='#24324a';ctx.fillRect(0,0,900,600);
+ctx.strokeStyle='#344765';ctx.lineWidth=2;for(let x=24;x<876;x+=40){ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x,576);ctx.stroke()}for(let y=24;y<576;y+=40){ctx.beginPath();ctx.moveTo(24,y);ctx.lineTo(876,y);ctx.stroke()}
+walls.forEach(w=>{ctx.fillStyle='#64738a';ctx.fillRect(w.x,w.y,w.w,w.h);ctx.strokeStyle='#aab7c9';ctx.strokeRect(w.x,w.y,w.w,w.h)});
+ctx.fillStyle=norm>=85?'#4be38b':'#5a6678';ctx.fillRect(820,28,48,45);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('ВЫХОД',844,54);
+items.forEach(it=>{if(it.got)return;if(it.kind==='norm'){ctx.fillStyle='#ffd34e';ctx.fillRect(it.x-9,it.y-9,18,18);ctx.fillStyle='#5c3b00';ctx.font='bold 12px system-ui';ctx.fillText('+10',it.x,it.y+4)}else{ctx.fillStyle='#7b3c25';ctx.fillRect(it.x-14,it.y-10,28,20);ctx.fillStyle='#f4b5b0';ctx.fillRect(it.x-14,it.y-13,28,6);ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText('ТОРТ',it.x,it.y+4)}});
+circle(sora.x,sora.y,14,'#e7a04b','СОРА');circle(ronin.x,ronin.y,14,'#777d92','РОНИН');circle(sky.x,sky.y,sky.r,'#ef668f','СКАЙЛОР');circle(player.x,player.y,player.r,'#4ed6e8','ТЫ');
+ctx.restore();
+}
+function tick(){
+if(!running)return;
+let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);if(dx&&dy){dx*=.707;dy*=.707}move(player,dx*player.speed,dy*player.speed);
+let vx=player.x-sky.x,vy=player.y-sky.y,d=Math.hypot(vx,vy)||1;move(sky,vx/d*sky.speed,vy/d*sky.speed);
+if(Math.hypot(player.x-sky.x,player.y-sky.y)<player.r+sky.r&&Date.now()-lastHit>900){hp-=40;lastHit=Date.now();updateHud();if(hp<=0){finish(false);return}}
+items.forEach(it=>{if(!it.got&&Math.hypot(player.x-it.x,player.y-it.y)<24){it.got=true;if(it.kind==='norm')norm=Math.min(85,norm+10);else hp=Math.min(100,hp+25);updateHud()}});
+if(norm>=85&&player.x>800&&player.y<90){finish(true);return}
+draw();requestAnimationFrame(tick)
+}
+document.getElementById('play').onclick=()=>{start();draw();requestAnimationFrame(tick)};
+document.getElementById('again').onclick=()=>{start();draw();requestAnimationFrame(tick)};
+document.getElementById('menuBtn').onclick=()=>{document.getElementById('end').hidden=true;document.getElementById('menu').hidden=false;document.getElementById('hud').hidden=true;document.getElementById('controls').hidden=true;document.getElementById('status').hidden=true};
+document.getElementById('exit').onclick=()=>{document.getElementById('menu').innerHTML='<div class="panel"><h1>ПОКА!</h1><p>Возвращайся, когда будешь готов к побегу из флуда.</p><button class="btn" onclick="location.reload()">Вернуться</button></div>'};
+[['up','up'],['down','down'],['left','left'],['right','right']].forEach(([id,k])=>{let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys[k]=false});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')keys.up=true;if(k==='arrowdown'||k==='s')keys.down=true;if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true});
+addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')keys.up=false;if(k==='arrowdown'||k==='s')keys.down=false;if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false});
+draw();
+</script></body></html>
